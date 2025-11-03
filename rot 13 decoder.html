@@ -1,0 +1,217 @@
+<!doctype html>
+<html lang="nl">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>ROT13 Decoder & Encoder</title>
+  <meta name="description" content="Eenvoudige ROT13 decoder & encoder. Plak tekst en decodeer/encodeer direct." />
+  <style>
+    :root {
+      --bg: #0f172a;
+      --panel: #111827;
+      --muted: #94a3b8;
+      --text: #e5e7eb;
+      --accent: #22d3ee;
+      --accent-2: #7c3aed;
+      --ring: rgba(34, 211, 238, .35);
+    }
+    * { box-sizing: border-box }
+    html, body { height: 100% }
+    body {
+      margin: 0; font: 16px/1.5 system-ui, -apple-system, Segoe UI, Roboto, Ubuntu, Cantarell,
+      Noto Sans, 'Helvetica Neue', Arial, 'Apple Color Emoji', 'Segoe UI Emoji';
+      color: var(--text); background: radial-gradient(1200px 800px at 10% -10%, rgba(124,58,237,.15), transparent),
+                               radial-gradient(1200px 800px at 110% 10%, rgba(34,211,238,.12), transparent),
+                               var(--bg);
+      display: grid; place-items: center; padding: 24px;
+    }
+    .app { width: min(1100px, 100%); }
+
+    .header { display:flex; align-items:center; justify-content:space-between; gap:16px; margin-bottom: 16px; }
+    .title { font-size: clamp(22px, 2.6vw, 30px); font-weight: 700; letter-spacing: .2px; }
+    .muted { color: var(--muted); font-size: 14px }
+
+    .card { background: linear-gradient(180deg, rgba(255,255,255,.04), rgba(255,255,255,.01));
+            border: 1px solid rgba(148,163,184,.15); border-radius: 16px; box-shadow: 0 10px 30px rgba(0,0,0,.35);
+            overflow: hidden; }
+    .row { display:grid; grid-template-columns: 1fr; gap: 12px; padding: 16px; }
+
+    @media (min-width: 900px) {
+      .row { grid-template-columns: 1fr 1fr; }
+    }
+
+    .panel { display:flex; flex-direction:column; gap:10px; }
+    .label { font-weight:600; font-size:14px }
+    textarea {
+      width:100%; min-height: 220px; resize: vertical; border-radius: 12px; padding: 14px 14px 44px 14px;
+      border: 1px solid rgba(148,163,184,.25); background: var(--panel); color: var(--text);
+      outline: none; transition: box-shadow .15s ease, border-color .15s ease; font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, "Liberation Mono", "Courier New", monospace;
+      margin-top: 10px;
+    }
+    textarea:focus { border-color: var(--accent); box-shadow: 0 0 0 4px var(--ring); }
+
+    .controls { display:flex; gap:8px; flex-wrap:wrap; }
+    button, .select {
+      border: 1px solid rgba(148,163,184,.25); background: linear-gradient(180deg, rgba(17,24,39,.85), rgba(17,24,39,.65));
+      color: var(--text); padding: 10px 12px; border-radius: 10px; font-weight: 600; cursor: pointer;
+      transition: transform .06s ease, border-color .15s ease, box-shadow .15s ease; user-select:none;
+    }
+    button:hover, .select:hover { border-color: var(--accent); box-shadow: 0 0 0 3px var(--ring); }
+    button:active { transform: translateY(1px); }
+    .primary { background: linear-gradient(180deg, rgba(124,58,237,.9), rgba(124,58,237,.6)); border-color: rgba(124,58,237,.5); }
+    .accent { background: linear-gradient(180deg, rgba(34,211,238,.9), rgba(34,211,238,.6)); border-color: rgba(34,211,238,.5); color:#0b1020; }
+    .ghost { background: transparent }
+
+    .bottom-bar { display:flex; gap:8px; justify-content: flex-end; align-items:center; margin-top: 12px; padding: 0 10px 10px; }
+    .right { display:flex; gap:8px; }
+
+    .footer { display:flex; justify-content:space-between; align-items:center; font-size:13px; padding: 12px 16px; border-top: 1px solid rgba(148,163,184,.15); background: rgba(15,23,42,.55); }
+    .link { color: var(--accent); text-decoration: none; }
+    .link:hover { text-decoration: underline; }
+    .badge { font-size: 12px; background: rgba(124,58,237,.18); border: 1px solid rgba(124,58,237,.35); padding: 4px 8px; border-radius: 999px; }
+    .hint { font-size: 13px; color: var(--muted); }
+  </style>
+</head>
+<body>
+  <main class="app" role="main">
+    <header class="header">
+      <div>
+        <div class="title">ROT13 Decoder & Encoder</div>
+        <div class="muted">Plak of typ tekst. Kies <strong>Decodeer</strong> of <strong>Encodeer</strong>. Werkt volledig offline.</div>
+      </div>
+      <div class="badge" aria-hidden="true">Client-side • No tracking</div>
+    </header>
+
+    <section class="card" aria-label="ROT13 tool">
+      <div class="row">
+        <div class="panel">
+          <label class="label" for="input">Invoer</label>
+          <textarea id="input" placeholder="Bijv.: Gurer vf abg guvf urer 😉 "></textarea>
+          <div class="bottom-bar">
+            <div class="right controls">
+              <button id="btn-clear" class="ghost" title="Leegmaken">Leeg</button>
+              <button id="btn-paste" class="ghost" title="Plakken">Plakken</button>
+            </div>
+          </div>
+        </div>
+        <div class="panel">
+          <label class="label" for="output">Uitvoer</label>
+          <textarea id="output" placeholder="— resultaat verschijnt hier —" readonly></textarea>
+          <div class="bottom-bar">
+            <span class="hint" id="status" role="status" aria-live="polite">Gereed.</span>
+            <div class="right controls">
+              <button id="btn-copy" class="accent" title="Kopieer resultaat">Kopieer</button>
+              <button id="btn-download" class="primary" title="Download als .txt">Download</button>
+            </div>
+          </div>
+        </div>
+      </div>
+      <div class="footer">
+        <div class="controls">
+          <button id="mode-decode" class="primary" aria-pressed="true">Decodeer</button>
+          <button id="mode-encode" class="ghost" aria-pressed="false">Encodeer</button>
+        </div>
+        <div class="controls">
+          <button id="share" class="ghost" title="Deelbare link genereren">Deelbare link</button>
+          <a class="link" href="https://nl.wikipedia.org/wiki/ROT13" target="_blank" rel="noopener">Wat is ROT13?</a>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <script>
+    function rot13(str) {
+      return str.replace(/[a-zA-Z]/g, function(c) {
+        const base = c <= 'Z' ? 65 : 97;
+        return String.fromCharCode((c.charCodeAt(0) - base + 13) % 26 + base);
+      });
+    }
+
+    let mode = 'decode';
+    const $ = (id) => document.getElementById(id);
+    const input = $('input');
+    const output = $('output');
+    const statusEl = $('status');
+
+    function setMode(next) {
+      mode = next;
+      const decodeBtn = $('mode-decode');
+      const encodeBtn = $('mode-encode');
+      decodeBtn.classList.toggle('primary', mode === 'decode');
+      encodeBtn.classList.toggle('primary', mode === 'encode');
+      decodeBtn.classList.toggle('ghost', mode !== 'decode');
+      encodeBtn.classList.toggle('ghost', mode !== 'encode');
+      decodeBtn.setAttribute('aria-pressed', mode === 'decode');
+      encodeBtn.setAttribute('aria-pressed', mode === 'encode');
+      render();
+   
+    }
+
+    input.addEventListener('input', render);
+    $('mode-decode').addEventListener('click', () => setMode('decode'));
+    $('mode-encode').addEventListener('click', () => setMode('encode'));
+
+    $('btn-copy').addEventListener('click', async () => {
+      try {
+        await navigator.clipboard.writeText(output.value);
+        statusEl.textContent = 'Gekopieerd!';
+      } catch {
+        statusEl.textContent = 'Kopiëren mislukt (browserbeperking).';
+      }
+    });
+
+    $('btn-download').addEventListener('click', () => {
+      const blob = new Blob([output.value], { type: 'text/plain;charset=utf-8' });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url; a.download = `rot13-${mode}.txt`; a.click();
+      setTimeout(() => URL.revokeObjectURL(url), 1000);
+    });
+
+    $('btn-clear').addEventListener('click', () => { input.value = ''; render(); input.focus(); });
+
+    $('btn-paste').addEventListener('click', async () => {
+      try {
+        const text = await navigator.clipboard.readText();
+        input.value = text; render();
+      } catch {
+        statusEl.textContent = 'Plakken geblokkeerd door browser.';
+      }
+    });
+
+    $('share').addEventListener('click', async () => {
+      const params = new URLSearchParams(window.location.search);
+      params.set('q', input.value);
+      const shareUrl = `${location.origin}${location.pathname}?${params.toString()}`;
+      try {
+        if (navigator.share) {
+          await navigator.share({ title: 'ROT13', text: 'ROT13 link', url: shareUrl });
+        } else {
+          await navigator.clipboard.writeText(shareUrl);
+          statusEl.textContent = 'Link gekopieerd!';
+        }
+      } catch { }
+    });
+
+    (function initFromQuery() {
+      const q = new URLSearchParams(window.location.search).get('q');
+      if (q) {
+        input.value = q; render();
+      }
+    })();
+
+    function render() {
+      if (input.value.trim() === '') {
+        output.value = '';
+        statusEl.textContent = 'Gereed.';
+        return;
+      }
+      // ROT13 encode and decode are the same operation
+      output.value = rot13(input.value);
+      statusEl.textContent = mode === 'decode' ? 'Gedecodeerd.' : 'Gecodeerd.';
+    }
+
+    render();
+  </script>
+</body>
+</html>
